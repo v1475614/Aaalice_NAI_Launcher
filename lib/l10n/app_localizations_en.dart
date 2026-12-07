@@ -252,6 +252,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get common_grouped => 'Grouped';
 
   @override
+  String get tagLibrary_viewLargeThumbnail => 'Large';
+
+  @override
   String get common_date => 'Date';
 
   @override

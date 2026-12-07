@@ -247,6 +247,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get common_grouped => '分组';
 
   @override
+  String get tagLibrary_viewLargeThumbnail => '大图';
+
+  @override
   String get common_date => '日期';
 
   @override
@@ -16137,6 +16140,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get common_grouped => '分組';
+
+  @override
+  String get tagLibrary_viewLargeThumbnail => '大圖';
 
   @override
   String get common_date => '日期';

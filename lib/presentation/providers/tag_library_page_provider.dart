@@ -29,6 +29,9 @@ enum TagLibraryViewMode {
 
   /// 分组视图
   grouped,
+
+  /// 大图视图：与本地画廊同尺寸的缩略图，名称以单行标题置于图片下方
+  poster,
 }
 
 /// 词库排序方式
@@ -173,7 +176,9 @@ class TagLibraryPageState {
     TagLibraryViewMode.grouped => [
       for (final group in entryGroups) ...group.entries,
     ],
-    TagLibraryViewMode.card || TagLibraryViewMode.list => filteredEntries,
+    TagLibraryViewMode.card ||
+    TagLibraryViewMode.list ||
+    TagLibraryViewMode.poster => filteredEntries,
   };
 
   /// 获取指定分类的条目数量
@@ -237,6 +242,7 @@ class TagLibraryPageNotifier extends _$TagLibraryPageNotifier {
         0 => TagLibraryViewMode.card,
         1 => TagLibraryViewMode.list,
         2 => TagLibraryViewMode.grouped,
+        3 => TagLibraryViewMode.poster,
         _ => TagLibraryViewMode.grouped,
       };
 

@@ -249,6 +249,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get common_grouped => 'グループ';
 
   @override
+  String get tagLibrary_viewLargeThumbnail => '大サムネイル';
+
+  @override
   String get common_date => '日付';
 
   @override

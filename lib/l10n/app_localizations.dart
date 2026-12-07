@@ -551,6 +551,12 @@ abstract class AppLocalizations {
   /// **'Grouped'**
   String get common_grouped;
 
+  /// No description provided for @tagLibrary_viewLargeThumbnail.
+  ///
+  /// In en, this message translates to:
+  /// **'Large'**
+  String get tagLibrary_viewLargeThumbnail;
+
   /// No description provided for @common_date.
   ///
   /// In en, this message translates to:

@@ -1113,7 +1113,7 @@ class LocalStorageService {
     await setSetting(StorageKeys.tagLibraryCategoriesData, json);
   }
 
-  /// 获取词库视图模式 (0=card, 1=list)
+  /// 获取词库视图模式 (0=card, 1=list, 2=grouped, 3=poster)
   int getTagLibraryViewMode() {
     return getSetting<int>(StorageKeys.tagLibraryViewMode) ?? 0;
   }

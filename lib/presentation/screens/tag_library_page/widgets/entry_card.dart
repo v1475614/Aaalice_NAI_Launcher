@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import '../../../selection/card_selection_scope.dart';
 import 'package:flutter/material.dart';
 
+import '../../../widgets/common/image_card_frame.dart';
 import '../../../widgets/common/image_viewport_surface.dart';
 import 'package:flutter/services.dart';
 
@@ -13,6 +16,19 @@ import '../../../widgets/common/thumbnail_display.dart';
 import '../../../widgets/tag_library/tag_library_entry_hover_preview.dart';
 
 enum _EntryAction { select, send, edit, favorite, classify, copy, delete }
+
+/// 卡片外观
+enum EntryCardStyle {
+  /// 横条卡片：缩略图铺底，名称叠在图上
+  strip,
+
+  /// 大图卡片：与本地画廊同比例的缩略图，名称以单行标题置于图片下方
+  poster,
+}
+
+/// 大图卡片标题栏高度，随系统文字缩放同步增高，网格布局与卡片共用
+double tagLibraryPosterCaptionHeight(double textScale) =>
+    16 + 14 * textScale.clamp(1.0, 3.0);
 
 /// 词库条目卡片 - 名称居中 + 互斥显示
 ///
@@ -46,8 +62,12 @@ class EntryCard extends StatefulWidget {
   /// 长按进入选择模式；长按交给拖动排序时关闭
   final bool longPressSelects;
 
+  /// 卡片外观，默认横条卡片
+  final EntryCardStyle style;
+
   const EntryCard({
     super.key,
+    this.style = EntryCardStyle.strip,
     required this.entry,
     required this.onTap,
     required this.onDelete,
@@ -79,27 +99,40 @@ class _EntryCardState extends State<EntryCard> {
     setState(() => _isHovering = false);
   }
 
+  void _handleTap() {
+    if (CardSelectionScope.handleTap(context, widget.entry.id)) return;
+    (widget.isSelectionMode ? widget.onToggleSelection : widget.onTap)?.call();
+  }
+
+  VoidCallback? get _longPressHandler =>
+      widget.isSelectionMode || !widget.longPressSelects
+      ? null
+      : () {
+          HapticFeedback.mediumImpact();
+          widget.onToggleSelection?.call();
+        };
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final entry = widget.entry;
     final isTouch = context.interactionPolicy.shouldExposeTouchAlternatives;
     final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+
+    if (widget.style == EntryCardStyle.poster) {
+      return TagLibraryEntryHoverPreview(
+        entry: entry,
+        enabled: !widget.isSelectionMode,
+        child: _buildPosterCard(theme, entry, isTouch, textScale),
+      );
+    }
+
     final cardHeight = 80 + (textScale.clamp(1.0, 3.0) - 1) * 12;
 
     // 构建卡片主体内容（在GestureDetector内）
     final cardBody = GestureDetector(
-      onTap: () {
-        if (CardSelectionScope.handleTap(context, entry.id)) return;
-        (widget.isSelectionMode ? widget.onToggleSelection : widget.onTap)
-            ?.call();
-      },
-      onLongPress: widget.isSelectionMode || !widget.longPressSelects
-          ? null
-          : () {
-              HapticFeedback.mediumImpact();
-              widget.onToggleSelection?.call();
-            },
+      onTap: _handleTap,
+      onLongPress: _longPressHandler,
       child: SizedBox(
         height: cardHeight,
         child: Stack(
@@ -228,6 +261,172 @@ class _EntryCardState extends State<EntryCard> {
     );
 
     return cardContent;
+  }
+
+  /// 大图卡片：图片区平时不叠任何元素，名称放在下方单行标题栏
+  Widget _buildPosterCard(
+    ThemeData theme,
+    TagLibraryEntry entry,
+    bool isTouch,
+    double textScale,
+  ) {
+    return MouseRegion(
+      onEnter: (_) => _onEnter(),
+      onExit: (_) => _onExit(),
+      child: GestureDetector(
+        onTap: _handleTap,
+        onLongPress: _longPressHandler,
+        child: ImageCardFrame(
+          hovered: _isHovering,
+          selected: widget.isSelected,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    _buildPosterImage(entry),
+                    if (!isTouch && !widget.isSelectionMode)
+                      _buildPosterHoverActions(theme, entry),
+                    if (isTouch && !widget.isSelectionMode)
+                      Positioned(
+                        top: 8,
+                        right: 0,
+                        child: _buildTouchActions(theme, entry),
+                      ),
+                    if (widget.isSelectionMode)
+                      Positioned(
+                        top: 8,
+                        right: 8,
+                        child: _SelectionCheckbox(
+                          isSelected: widget.isSelected,
+                          onTap: widget.onToggleSelection,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              SizedBox(
+                height: tagLibraryPosterCaptionHeight(textScale),
+                child: _buildPosterCaption(theme, entry),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 大图卡片的图片区（外层卡片统一裁圆角，这里不再单独圆角，避免与标题栏交界处露缝）
+  Widget _buildPosterImage(TagLibraryEntry entry) {
+    final thumbnail = entry.thumbnail;
+    if (!entry.hasThumbnail || thumbnail == null) return _buildPlaceholder();
+    return LayoutBuilder(
+      builder: (context, constraints) => ThumbnailDisplay(
+        imagePath: thumbnail,
+        offsetX: entry.thumbnailOffsetX,
+        offsetY: entry.thumbnailOffsetY,
+        scale: entry.thumbnailScale,
+        width: constraints.maxWidth,
+        height: constraints.maxHeight,
+      ),
+    );
+  }
+
+  /// 悬浮时才出现的操作层，只覆盖图片区，标题栏保持可读
+  Widget _buildPosterHoverActions(ThemeData theme, TagLibraryEntry entry) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return Positioned.fill(
+      child: IgnorePointer(
+        ignoring: !_isHovering,
+        child: AnimatedOpacity(
+          opacity: _isHovering ? 1 : 0,
+          duration: reduceMotion
+              ? Duration.zero
+              : const Duration(milliseconds: 150),
+          curve: Curves.easeOut,
+          child: ColoredBox(
+            color: Colors.black.withValues(alpha: 0.45),
+            child: _buildFloatingButtons(theme, entry),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 单行标题栏：底色取自同一张缩略图的底部色彩，让图片自然过渡到文字
+  Widget _buildPosterCaption(ThemeData theme, TagLibraryEntry entry) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        _buildPosterCaptionBackground(entry),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  entry.displayName,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: Colors.white.withValues(alpha: 0.92),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    height: 1.2,
+                    letterSpacing: 0.2,
+                    shadows: const [
+                      Shadow(color: Color(0x66000000), blurRadius: 4),
+                    ],
+                  ),
+                ),
+              ),
+              if (entry.isFavorite) ...[
+                const SizedBox(width: 6),
+                Icon(
+                  Icons.favorite,
+                  size: 14,
+                  color: Colors.redAccent,
+                  semanticLabel: context.l10n.common_favorite,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// 标题栏底色：把缩略图以 16px 宽解码后放大，得到天然柔化的色带并对齐图片底部，
+  /// 再叠一层上浅下深的暗色渐变保证文字对比度。解码图很小，滚动时几乎没有额外开销。
+  Widget _buildPosterCaptionBackground(TagLibraryEntry entry) {
+    final thumbnail = entry.thumbnail;
+    final fallback = ColoredBox(color: Colors.grey.shade900);
+    if (!entry.hasThumbnail || thumbnail == null) return fallback;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Image(
+          image: ResizeImage(FileImage(File(thumbnail)), width: 16),
+          fit: BoxFit.cover,
+          alignment: Alignment(entry.thumbnailOffsetX.clamp(-1.0, 1.0), 1),
+          filterQuality: FilterQuality.high,
+          gaplessPlayback: true,
+          errorBuilder: (_, __, ___) => fallback,
+        ),
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0x47000000), Color(0x8C000000)],
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   /// 构建背景图片

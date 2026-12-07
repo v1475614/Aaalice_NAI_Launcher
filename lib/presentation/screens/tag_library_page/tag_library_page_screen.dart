@@ -43,6 +43,7 @@ import '../../../data/models/gallery/gallery_tree_drop_slot.dart';
 import '../../widgets/shortcuts/shortcut_aware_widget.dart';
 import 'widgets/category_tree_view.dart';
 import 'widgets/entry_reorder/entry_reorder_scope.dart';
+import 'widgets/entry_card.dart';
 import 'widgets/entry_create_card.dart';
 import 'widgets/entry_tile.dart';
 import 'widgets/entry_add_dialog.dart';
@@ -476,7 +477,10 @@ class _TagLibraryPageScreenState extends ConsumerState<TagLibraryPageScreen> {
       );
     }
 
-    if (entries.isEmpty && state.viewMode != TagLibraryViewMode.card) {
+    final showsGrid =
+        state.viewMode == TagLibraryViewMode.card ||
+        state.viewMode == TagLibraryViewMode.poster;
+    if (entries.isEmpty && !showsGrid) {
       return _buildEmptyState(theme, state);
     }
 
@@ -487,6 +491,13 @@ class _TagLibraryPageScreenState extends ConsumerState<TagLibraryPageScreen> {
         entries,
         showCreateCard: !isSelectionMode,
         reorderable: reorderable,
+      ),
+      TagLibraryViewMode.poster => _buildCardGrid(
+        theme,
+        entries,
+        showCreateCard: !isSelectionMode,
+        reorderable: reorderable,
+        tileLayout: TagLibraryEntryTileLayout.poster,
       ),
       TagLibraryViewMode.list => _buildListView(
         theme,
@@ -558,39 +569,55 @@ class _TagLibraryPageScreenState extends ConsumerState<TagLibraryPageScreen> {
     );
   }
 
-  /// 构建卡片网格
+  /// 构建卡片网格（横条卡片或大图卡片）
   Widget _buildCardGrid(
     ThemeData theme,
     List<TagLibraryEntry> entries, {
     required bool showCreateCard,
     required bool reorderable,
+    TagLibraryEntryTileLayout tileLayout = TagLibraryEntryTileLayout.card,
   }) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-        final layout = computeTagLibraryGridLayout(
-          constraints.maxWidth,
-          textScale,
-        );
+        final double padding;
+        final SliverGridDelegate gridDelegate;
+        if (tileLayout == TagLibraryEntryTileLayout.poster) {
+          final layout = computeTagLibraryPosterGridLayout(
+            constraints.maxWidth,
+            textScale,
+          );
+          padding = layout.padding;
+          gridDelegate = SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: layout.columns,
+            mainAxisExtent: layout.mainAxisExtent,
+            mainAxisSpacing: layout.spacing,
+            crossAxisSpacing: layout.spacing,
+          );
+        } else {
+          final layout = computeTagLibraryGridLayout(
+            constraints.maxWidth,
+            textScale,
+          );
+          padding = layout.padding;
+          gridDelegate = SliverGridDelegateWithMaxCrossAxisExtent(
+            maxCrossAxisExtent: layout.maxCrossAxisExtent,
+            mainAxisExtent: layout.mainAxisExtent,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+          );
+        }
         return EntryReorderScope(
           enabled: reorderable,
           controller: _cardScrollController,
           child: GridView.builder(
             controller: _cardScrollController,
-            padding: EdgeInsets.all(layout.padding),
-            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: layout.maxCrossAxisExtent,
-              mainAxisExtent: layout.mainAxisExtent,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-            ),
+            padding: EdgeInsets.all(padding),
+            gridDelegate: gridDelegate,
             itemCount: entries.length + (showCreateCard ? 1 : 0),
             itemBuilder: (context, index) {
               if (index < entries.length) {
-                return _buildEntryItem(
-                  entries[index],
-                  TagLibraryEntryTileLayout.card,
-                );
+                return _buildEntryItem(entries[index], tileLayout);
               }
               return EntryCreateCard(onPressed: _showAddEntryDialog);
             },
@@ -1157,5 +1184,43 @@ TagLibraryGridLayout computeTagLibraryGridLayout(
     maxCrossAxisExtent: compact ? 280 : 240,
     mainAxisExtent: 80 + (effectiveScale - 1) * 12,
     padding: compact ? 12 : 16,
+  );
+}
+
+@immutable
+class TagLibraryPosterGridLayout {
+  const TagLibraryPosterGridLayout({
+    required this.columns,
+    required this.mainAxisExtent,
+    required this.padding,
+    required this.spacing,
+  });
+
+  final int columns;
+  final double mainAxisExtent;
+  final double padding;
+  final double spacing;
+}
+
+/// 大图视图沿用本地画廊的列数规则与卡片比例（180:220），再加上单行标题栏高度
+TagLibraryPosterGridLayout computeTagLibraryPosterGridLayout(
+  double availableWidth,
+  double textScale,
+) {
+  const spacing = 12.0;
+  const imageAspect = 220 / 180;
+  final padding = availableWidth < 600 ? 12.0 : 16.0;
+  final minimumItemWidth = availableWidth < 360 ? 136.0 : 160.0;
+  final gridWidth = (availableWidth - padding * 2).clamp(0.0, double.infinity);
+  final columns = ((gridWidth + spacing) / (minimumItemWidth + spacing))
+      .floor()
+      .clamp(1, 8);
+  final itemWidth = (gridWidth - spacing * (columns - 1)) / columns;
+  return TagLibraryPosterGridLayout(
+    columns: columns,
+    mainAxisExtent:
+        itemWidth * imageAspect + tagLibraryPosterCaptionHeight(textScale),
+    padding: padding,
+    spacing: spacing,
   );
 }

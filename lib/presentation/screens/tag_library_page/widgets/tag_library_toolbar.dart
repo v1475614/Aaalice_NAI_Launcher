@@ -202,6 +202,11 @@ class _TagLibraryToolbarState extends ConsumerState<TagLibraryToolbar> {
               label: context.l10n.common_grid,
             ),
             IconDropdownOption(
+              value: TagLibraryViewMode.poster,
+              icon: Icons.photo_library_outlined,
+              label: context.l10n.tagLibrary_viewLargeThumbnail,
+            ),
+            IconDropdownOption(
               value: TagLibraryViewMode.grouped,
               icon: Icons.folder_copy_outlined,
               label: context.l10n.common_grouped,

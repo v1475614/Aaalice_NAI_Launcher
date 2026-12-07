@@ -114,6 +114,7 @@
   "common_grid": "Grid",
   "common_list": "List",
   "common_grouped": "Grouped",
+  "tagLibrary_viewLargeThumbnail": "Large",
   "common_date": "Date",
   "common_pack": "Pack",
   "common_multiSelect": "Multi-select",

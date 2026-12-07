@@ -13,7 +13,7 @@ import 'entry_card.dart';
 import 'entry_list_item.dart';
 import 'entry_reorder/entry_reorder_item.dart';
 
-enum TagLibraryEntryTileLayout { card, list }
+enum TagLibraryEntryTileLayout { card, list, poster }
 
 /// 词库条目在网格、列表与分组视图中的统一组装：多选、资源拖动源与拖拽重排
 class TagLibraryEntryTile extends ConsumerWidget {
@@ -74,7 +74,8 @@ class TagLibraryEntryTile extends ConsumerWidget {
     return EntryReorderItem(
       entry: entry,
       axis: switch (layout) {
-        TagLibraryEntryTileLayout.card => Axis.horizontal,
+        TagLibraryEntryTileLayout.card ||
+        TagLibraryEntryTileLayout.poster => Axis.horizontal,
         TagLibraryEntryTileLayout.list => Axis.vertical,
       },
       builder: (context, {required longPressSelects}) =>
@@ -86,7 +87,11 @@ class TagLibraryEntryTile extends ConsumerWidget {
               display: {'name': entry.displayName},
             ),
             child: switch (layout) {
-              TagLibraryEntryTileLayout.card => EntryCard(
+              TagLibraryEntryTileLayout.card ||
+              TagLibraryEntryTileLayout.poster => EntryCard(
+                style: layout == TagLibraryEntryTileLayout.poster
+                    ? EntryCardStyle.poster
+                    : EntryCardStyle.strip,
                 entry: entry,
                 categoryName: categoryName,
                 isSelectionMode: selection.isActive,
