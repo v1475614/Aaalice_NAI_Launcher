@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import '../../../selection/card_selection_scope.dart';
 import 'package:flutter/material.dart';
 
@@ -355,77 +353,42 @@ class _EntryCardState extends State<EntryCard> {
     );
   }
 
-  /// 单行标题栏：底色取自同一张缩略图的底部色彩，让图片自然过渡到文字
+  /// 单行标题栏：低对比的中性色面，跟随主题明暗
   Widget _buildPosterCaption(ThemeData theme, TagLibraryEntry entry) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        _buildPosterCaptionBackground(entry),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  entry.displayName,
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: Colors.white.withValues(alpha: 0.92),
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    height: 1.2,
-                    letterSpacing: 0.2,
-                    shadows: const [
-                      Shadow(color: Color(0x66000000), blurRadius: 4),
-                    ],
-                  ),
+    final colorScheme = theme.colorScheme;
+    return ColoredBox(
+      color: colorScheme.surfaceContainerHigh,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                entry.displayName,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: colorScheme.onSurface.withValues(alpha: 0.88),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  height: 1.2,
+                  letterSpacing: 0.2,
                 ),
               ),
-              if (entry.isFavorite) ...[
-                const SizedBox(width: 6),
-                Icon(
-                  Icons.favorite,
-                  size: 14,
-                  color: Colors.redAccent,
-                  semanticLabel: context.l10n.common_favorite,
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// 标题栏底色：把缩略图以 16px 宽解码后放大，得到天然柔化的色带并对齐图片底部，
-  /// 再叠一层上浅下深的暗色渐变保证文字对比度。解码图很小，滚动时几乎没有额外开销。
-  Widget _buildPosterCaptionBackground(TagLibraryEntry entry) {
-    final thumbnail = entry.thumbnail;
-    final fallback = ColoredBox(color: Colors.grey.shade900);
-    if (!entry.hasThumbnail || thumbnail == null) return fallback;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Image(
-          image: ResizeImage(FileImage(File(thumbnail)), width: 16),
-          fit: BoxFit.cover,
-          alignment: Alignment(entry.thumbnailOffsetX.clamp(-1.0, 1.0), 1),
-          filterQuality: FilterQuality.high,
-          gaplessPlayback: true,
-          errorBuilder: (_, __, ___) => fallback,
-        ),
-        const DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0x47000000), Color(0x8C000000)],
             ),
-          ),
+            if (entry.isFavorite) ...[
+              const SizedBox(width: 6),
+              Icon(
+                Icons.favorite,
+                size: 14,
+                color: Colors.redAccent,
+                semanticLabel: context.l10n.common_favorite,
+              ),
+            ],
+          ],
         ),
-      ],
+      ),
     );
   }
 
